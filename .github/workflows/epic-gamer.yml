@@ -3,8 +3,15 @@ name: 领取免费游戏
 on:
   workflow_dispatch: # 手动触发
   schedule:
-    # 每天 UTC 08:00 (北京时间 16:00) 运行一次
-    - cron: '0 8 * * *'
+    # 每 4 小时运行一次（每天 6 次）
+    - cron: '0 */4 * * *'
+    # 周四 UTC 15~23 点每 2 小时一次（北京时间周四 23 点 ~ 周五 7 点，Epic 免费游戏刷新时段）
+    - cron: '0 15-23/2 * * 4'
+
+# 避免定时触发重叠运行
+concurrency:
+  group: epic-gamer
+  cancel-in-progress: false
 
 jobs:
   epic-gamer:
