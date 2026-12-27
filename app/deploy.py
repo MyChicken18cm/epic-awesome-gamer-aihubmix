@@ -42,7 +42,7 @@ init_log(
 TIMEZONE = timezone("Asia/Shanghai")
 
 
-@logger.catch
+@logger.catch(reraise=True)
 async def execute_browser_tasks(headless: bool = True):
     """
     Execute Epic Games free game collection tasks using browser automation.
@@ -72,7 +72,10 @@ async def execute_browser_tasks(headless: bool = True):
         # Handle Epic Games authentication
         logger.debug("Initiating Epic Games authentication")
         agent = EpicAuthorization(page)
-        await agent.invoke()
+        if not await agent.invoke():
+            raise RuntimeError(
+                "Epic Games authentication failed: unable to log in (see logs above)"
+            )
         logger.debug("Authentication completed")
 
         # Execute a free games collection on new page
@@ -111,7 +114,14 @@ async def deploy():
     )
 
     # Execute an immediate collection task
-    await execute_browser_tasks(headless=headless)
+    try:
+        await execute_browser_tasks(headless=headless)
+    except Exception:
+        # In scheduler mode keep the container alive so later runs can still succeed;
+        # in one-shot mode (e.g. GitHub Actions) let the error fail the job.
+        if not settings.ENABLE_APSCHEDULER:
+            raise
+        logger.exception("Initial collection task failed; scheduler will keep running")
 
     # Skip scheduler setup if disabled in configuration
     if not settings.ENABLE_APSCHEDULER:
